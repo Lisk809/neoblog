@@ -1,0 +1,10 @@
+/* 中文衬线：Noto Serif SC 可变字体子集（由 fonttools 生成，见 README「字体」） */
+@font-face {
+  font-family: 'Noto Serif SC';
+  src: url('/fonts/yubai-serif.woff2') format('woff2');
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* 西文衬线、等宽与英文艺术字由 @fontsource/* 提供（在 main.js 中引入） */
