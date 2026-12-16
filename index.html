@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>余白 MARGIN — 代码、诗文、光影与乐章</title>
+    <meta
+      name="description"
+      content="余白 MARGIN 是 Lisk 的个人博客：关于前端开发、诗文随笔、摄影、古典音乐与业余作曲，也收藏一些二次元的温柔彩蛋。以 Markdown 书写，用 Vite + Vue 构建。"
+    />
+    <meta name="author" content="Lisk" />
+    <meta name="theme-color" content="#f3efe6" />
+    <meta property="og:title" content="余白 MARGIN — 代码、诗文、光影与乐章" />
+    <meta property="og:description" content="在代码、诗句、光影与音符之间，留一点余白。" />
+    <meta property="og:type" content="website" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      ;(function () {
+        try {
+          var t = localStorage.getItem('neoblog:theme')
+          if (t === 'night' || t === 'light') document.documentElement.dataset.theme = t
+        } catch (e) {}
+      })()
+    </script>
+    <style>
+      html { background: #f3efe6; }
+      html[data-theme='night'] { background: #131210; }
+      .boot-screen {
+        position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 18px; background: inherit; color: #1c1a17; font-family: 'Noto Serif SC', 'Songti SC', 'STSong', serif;
+      }
+      html[data-theme='night'] .boot-screen { color: #ece5d7; }
+      .boot-mark {
+        width: 52px; height: 52px; display: grid; place-items: center; border-radius: 10px;
+        background: #cf4a2f; color: #fbf6ec; font-size: 26px; font-weight: 700; animation: boot-pulse 1.5s ease-in-out infinite;
+      }
+      .boot-text { margin: 0; font-size: 13px; letter-spacing: 0.3em; opacity: 0.6; }
+      @keyframes boot-pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.94); opacity: 0.75; } }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <div class="boot-screen" aria-hidden="true">
+        <div class="boot-mark">余</div>
+        <p class="boot-text">正在铺开纸页…</p>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
