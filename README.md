@@ -129,7 +129,7 @@ Q: 1/4=96
 - abcjs 把空行当作曲目结束（首个空行之后的内容会被忽略），`mountStaffScores` 渲染前会自动去掉源码中的空行；一个代码块只嵌入一首曲子，多首请拆成多个代码块。
 - 排版：`src/lib/staff.ts` 按容器宽度设置 `staffwidth` 计算换行，`responsive: 'resize'` 让 SVG 随卡片宽度等比缩放；标题 / 作者 / 速度 / 和弦使用博客的衬线字体，SVG 颜色走 `currentColor`，纸本 / 夜读主题自动适配。
 - 标题、作者、速度等文字由 ABC 头字段直接渲染在谱面上。
-- 播放：每块谱面下方有「▶ 播放」按钮，点击后用 Web Audio 振荡器（三角波 + 指数衰减包络）按 abcjs 的 `setUpAudio` 音轨直接调度发声，不依赖外部音色 CDN，离线可用；同一时间只播放一块，播完自动复位，停止或切换文章 / 离开页面时自动停止。
+- 播放：每块谱面下方有「▶ 播放」按钮，点击后用本地 **FluidR3_GM 大钢琴采样**（`public/soundfonts/FluidR3_GM/acoustic_grand_piano-mp3/`，88 个 mp3、约 1.9 MB，覆盖 A0–C8）经 Web Audio 回放：按 abcjs `setUpAudio` 音轨（含 `"C"` 和弦标记自动生成的伴奏）逐音调度 `AudioBufferSourceNode` 与增益包络；首次播放只按需加载本曲用到的音（按钮显示「载入音色…」），之后走内存缓存，运行时不依赖外部音色 CDN；同一时间只播放一块，播完自动复位，停止或切换文章 / 离开页面时自动停止；采样加载全部失败时按钮提示「无法播放」，个别失败则跳过该音。
 - 播放线：播放时谱面内出现一条半透明竖向播放线（SVG `<rect class="md-staff__playhead">`，插入 SVG 最底层、位于音符后面），随进度在当前谱行内平滑移动，换行时跳到下一行，停止 / 结束时移除；颜色取分类色 `--cat`。
 - 渲染失败（空内容或 abcjs 报出语法警告）时回退为带原始源码的错误卡片；样式见 `src/styles/markdown.css` 的 `.md-staff*`。
 - 实现：`markdown.ts` 的 fence 管线只输出占位块（`renderStaff`，无 DOM 依赖、可 SSR），`ArticleProse.vue` 在挂载 / html 更新后调用 `mountStaffScores` 动态 `import('abcjs')` 完成绘制（abcjs 因此独立成懒加载分包）。
@@ -233,6 +233,7 @@ neoblog/
 ├─ public/
 │  ├─ favicon.svg
 │  ├─ fonts/yubai-serif.woff2   # 中文衬线子集（构建前生成）
+│  ├─ soundfonts/FluidR3_GM/acoustic_grand_piano-mp3/  # 五线谱播放用钢琴采样（88 个 mp3）
 │  └─ photos/*.webp             # 本地化的摄影作品与封面
 ├─ src/
 │  ├─ components/               # Header / Footer / 3D 卡片 / 搜索 / 灯箱 / 今日一签 / 樱吹雪 …
@@ -293,5 +294,6 @@ neoblog/
 
 - 字体：Clicker Script、Cormorant Garamond、JetBrains Mono、Noto Serif SC，均为 SIL Open Font License 1.1。
 - 五线谱渲染使用 [abcjs](https://github.com/paulrosen/abcjs) 6.7.3（MIT License，Copyright (c) 2009-2026 Paul Rosen and Gregory Dyke）。
+- 五线谱播放的钢琴采样来自 FluidR3_GM SoundFont（Frank Wen，MIT License），经 npm 包 `soundfont-for-samplers@0.0.3` 的 `acoustic_grand_piano-mp3` 下载并本地化到 `public/soundfonts/`。
 - 今日一签中的古典诗词与外国诗短句属于公有领域；翻译与原创手记（署名「余白」）为本站内容；动画引用仅一两句并注明出处，版权归原作者所有。
 - 文章内容为示例文稿，可在 `src/content/posts/` 中自由替换。

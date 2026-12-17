@@ -28,7 +28,7 @@
 8. **先把文档写好，避免会话中断丢失工作**：本文件 + `README.md` 即为活文档。
 9. **全项目使用 TypeScript（不要只用 JS）**：所有配置 / 库 / 数据 / composables / 路由 / 入口为 `.ts`，所有 Vue SFC 使用 `<script setup lang="ts">`，用 `vue-tsc --noEmit` 做类型检查；旧 `.js` 文件已全部迁移删除。
 10. **首页 3D 浮动卡片**（2026-12-16 更新）：移除看板娘「小余」及其 Dock、`useMascot`，在首页 Hero 加入可复用的 `TiltCard` 组件——浮动动画、光晕、流光边框、跟随光标的高光，并按指针位置以透视轻微转向；尊重 `prefers-reduced-motion`。
-11. **嵌入五线谱的组件**（2026-12-16 更新，后改为 abcjs；2026-12-17 增加播放）：Markdown 中可用 ` ```staff ` 代码块（别名 `score`/`sheet`/`abc`）嵌入五线谱，内容为标准 ABC 记谱法，由 abcjs 6.7 在客户端渲染为 SVG 五线谱（随容器宽度自适应、双主题适配），并支持点击播放（Web Audio 合成，不依赖外部音色 CDN）和半透明播放线（位于音符后层）；渲染失败时回退展示源码；文章 `four-bars-minuet.md`、`tdap-mode-analysis.md` 内已附示例，README 有说明。
+11. **嵌入五线谱的组件**（2026-12-16 更新，后改为 abcjs；2026-12-17 增加播放并改用本地钢琴采样）：Markdown 中可用 ` ```staff ` 代码块（别名 `score`/`sheet`/`abc`）嵌入五线谱，内容为标准 ABC 记谱法，由 abcjs 6.7 在客户端渲染为 SVG 五线谱（随容器宽度自适应、双主题适配），并支持点击播放（Web Audio 回放本地 FluidR3_GM 大钢琴 mp3 采样，运行时不依赖外部 CDN）和半透明播放线（位于音符后层）；渲染失败时回退展示源码；文章 `four-bars-minuet.md`、`tdap-mode-analysis.md` 内已附示例，README 有说明。
 
 ## 2. 信息架构
 
@@ -86,7 +86,7 @@
     - `ArticleProse.vue`：`v-html` 容器加 `ref`，`watch(() => props.html, …)`（`flush:'post'` + `nextTick`）与 `onMounted` 调用 `mountStaffScores`，文章页与写作台预览共用；已渲染块以 `data-staff-ready` 去重，重复调用只处理新块，渲染前检查 `isConnected` 防竞态。
     - abcjs `responsive:'resize'` 自带比例容器：它会给 `.md-staff__canvas` 追加 `abcjs-container` 类并设置 `position:relative; width:100%; padding-bottom:<比例>%`，SVG 绝对定位填满且随容器缩放；颜色走 `currentColor`（`color: var(--ink)`），`.abcjs-chord` 用 `--ink-soft`。
     - 构建后 abcjs 被 Vite 拆为独立懒加载分包（未进入主包）；`npm install` 装的 abcjs 不需要额外样式文件。
-    - 播放（2026-12-17）：`renderStaff` 增加 `.md-staff__bar` 与「▶ 播放」按钮；`attachPlayback` 在首次点击时惰性调用 `tune.setUpAudio({ qpm: tune.getBpm() })` 得到音轨、`new abcjs.TimingCallbacks(tune, { qpm })` 得到 `noteTimings`（含 `milliseconds/left/endX/top/height/line`），`millisecondsPerMeasure(tempo)/1000/meterSize` 换算秒每全音符；用 Web Audio 振荡器（triangle + 指数衰减包络，音量取自 `volume`）按音轨 `start/duration` 调度，避免 abcjs 默认音色 CDN；AudioContext 在点击手势中创建并 `resume`；同一时间只播放一块（`activePlayer`），播完 / 停止时淡出并回收节点；`ArticleProse.vue` 的 `onBeforeUnmount` 与 `mountStaffScores` 清理断连的播放器。
+    - 播放（2026-12-17）：`renderStaff` 增加 `.md-staff__bar` 与「▶ 播放」按钮；`attachPlayback` 在首次点击时惰性调用 `tune.setUpAudio({ qpm: tune.getBpm() })` 得到音轨（含 `"C"` 和弦标记自动生成的伴奏音）、`new abcjs.TimingCallbacks(tune, { qpm })` 得到 `noteTimings`（含 `milliseconds/left/endX/top/height/line`），`millisecondsPerMeasure(tempo)/1000/meterSize` 换算秒每全音符；音源最初为振荡器合成，同日改用**本地 FluidR3_GM 钢琴采样**：`public/soundfonts/FluidR3_GM/acoustic_grand_piano-mp3/` 下 88 个 mp3（A0–C8，约 1.9 MB，来自 npm `soundfont-for-samplers@0.0.3`，MIT License），`sampleNameForPitch` 把 abcjs MIDI 音高映射到 `NOTE_NAMES` 降号命名文件（夹紧 21–108）；`PIANO_BASE` 用 `import.meta.env.BASE_URL` 前缀；模块级共享 `AudioContext`、`sampleBuffers`（已解码 `AudioBuffer` 缓存）与 `sampleLoading`（并发去重），`loadSample` 用 `fetch` + `decodeAudioData` 加载失败返回 null；`prepare()` 收集本曲所需采样名，`toggle()` 首次按需 `Promise.all` 加载（按钮显示「载入音色…」），全部失败提示「无法播放」，个别失败调度时跳过；`schedule()` 用 `AudioBufferSourceNode` + 增益包络（8 ms 上升到 `volume/127*0.85`、保持到音符结束、0.2 s 指数释放）接入 master gain（0.7）；同一时间只播放一块（`activePlayer`），播完 / 停止时淡出并回收节点；`ArticleProse.vue` 的 `onBeforeUnmount` 与 `mountStaffScores` 清理断连的播放器。
     - 播放线：SVG `<rect class="md-staff__playhead">` 在 `start()` 时 `insertBefore(rect, svg.firstChild)` 插到 SVG 最底层（音符 / 谱线之下，半透明 `fill: var(--cat); opacity: 0.32`）；`requestAnimationFrame` 以 `AudioContext.currentTime` 为时钟，在 `noteTimings` 的当前可定位事件与下一个事件间按时间线性插值 x（`left → endX`），`y/height` 取事件的 `top/height` 并夹紧到 viewBox 内；换行随之跳到下一行，停止 / 结束 / 断开时移除。
 
 ## 5. 文件清单与进度
@@ -97,6 +97,7 @@
 - [x] `package.json`、`vite.config.ts`、`tsconfig.json`、`index.html`、`public/favicon.svg`、`.gitignore`
 - [x] 依赖安装：vue、vue-router、markdown-it、markdown-it-anchor、markdown-it-footnote、yaml、shiki、abcjs、lucide-vue-next、@fontsource/{cormorant-garamond,jetbrains-mono,clicker-script}、vite、@vitejs/plugin-vue、typescript、vue-tsc、@types/markdown-it、@types/node
 - [x] 摄影图片 16 张本地 WebP（`public/photos/`，见 README 版权表）
+- [x] 钢琴采样 88 个 mp3（`public/soundfonts/FluidR3_GM/acoustic_grand_piano-mp3/`，A0–C8，约 1.9 MB，FluidR3_GM / MIT，2026-12-17 下载）
 - [x] `README.md`、`docs/PLAN.md`
 - [x] `public/fonts/yubai-serif.woff2` 子集（646 KB，可变字重，2198 字形）
 - [x] `src/styles/fonts.css`（@font-face 中文字体）
@@ -107,7 +108,7 @@
 - [x] `src/data/photos.ts`（12 张照片，含真实 w/h 尺寸）
 - [x] `src/data/poems.ts`（24 条签文：诗 / 次元 / 乐 / 原创）
 - [x] `src/lib/markdown.ts`（markdown-it + Shiki，已实现 figure 图注、目录、代码占位符写回、行高亮、外链新窗口；`staff`/`score`/`sheet`/`abc` fence 走 `staff.ts` 同步写回占位）
-- [x] `src/lib/staff.ts`（abcjs 接入：`isStaffLang`、`renderStaff` 占位输出、`mountStaffScores` 客户端动态加载渲染与错误回退；Web Audio 播放与 SVG 播放线）
+- [x] `src/lib/staff.ts`（abcjs 接入：`isStaffLang`、`renderStaff` 占位输出、`mountStaffScores` 客户端动态加载渲染与错误回退；Web Audio 播放本地 FluidR3_GM 钢琴采样与 SVG 播放线）
 - [x] `src/components/ArticleProse.vue`（挂载/更新后调用 `mountStaffScores`，负责五线谱客户端渲染；卸载时停止播放）
 - [x] `src/lib/content.ts`（加载文章、格式化日期，`loadContent` 单例 Promise）
 - [x] `src/content/posts/` 共 11 篇：
@@ -143,12 +144,13 @@
 ### 阶段 E：校验与交付
 - [x] 生成中文字体子集并接入 `fonts.css`
 - [x] `npx vue-tsc --noEmit` 零错误
-- [x] `npm run build` 通过（主包约 1.32 MB / gzip 320 KB，主要来自 Shiki 语法与正则引擎；各路由视图为独立懒加载分包；`dist` 约 8.8 MB，含照片与字体）
+- [x] `npm run build` 通过（主包约 1.32 MB / gzip 320 KB，主要来自 Shiki 语法与正则引擎；各路由视图为独立懒加载分包；`dist` 约 12 MB，含照片、字体与钢琴采样）
 - [x] `vite preview` + curl 检查 `/`、`/writing`、`/writing/:slug`、`/gallery`、`/piano`、`/studio`、`/about`、未知路径、字体与照片资源均 200
 - [x] 渲染冒烟测试（Vite `ssrLoadModule` + `vue/server-renderer`，8 个路由逐一 SSR 渲染成功且无 Vue 警告；测试脚本用后已删除）
 - [x] 更新 README / 本文件最终状态
 - [x] 五线谱冒烟测试（abcjs 版：`renderStaff` 占位 / 空内容错误卡片 / XSS 转义；`renderMarkdown` 与 `renderMarkdownSync` 及 `score` 别名替换；`loadContent` 文章 HTML 含占位块；`abcjs.parseOnly` 验证示例与格式字体无警告；用临时 jsdom 跑通 `mountStaffScores`：SVG/viewBox/currentColor/`abcjs-container` 比例容器/标题与和弦文字/`wrap` 自动多系统分行/错误 ABC 回退/重复挂载幂等/空行归一化，测试后卸载 jsdom；构建产物 `.md-staff` 样式与 abcjs 懒加载分包确认）
 - [x] 五线谱播放测试（2026-12-17，临时 jsdom + 伪造 AudioContext/rAF：`tdap-mode-analysis.md` 8 个 `staff` 块 `parseOnly` 均无警告并全部渲染出可播放按钮；点击后按钮切停止态、调度振荡器、播放线插入为 SVG 首子节点且在 viewBox 内随时间移动、播完自动移除并复位、再次播放与停止正常、多块互斥、`stopStaffPlayback` 生效、minuet 同样可播；测试后卸载 jsdom）
+- [x] 换钢琴音源（2026-12-17，从 `soundfont-for-samplers@0.0.3` 的 FluidR3_GM 经 unpkg 下载 88 个钢琴 mp3 到 `public/soundfonts/`，2.2 MB、全部文件头有效；用 abcjs `setUpAudio` 核对全部 9 首示例曲 272 个音、35 个不同采样均有对应文件且音高未越界；esbuild 打包 + 临时 jsdom + 伪造 `AudioContext`/`fetch`/`decodeAudioData` 冒烟：点击后按需 fetch 本曲 18 个不同采样、41 个音全部以 `AudioBufferSourceNode` 调度（无振荡器）、包络事件时间递增且值 > 0、master 接 destination、播放线行为不变；停止回收节点、重播不重新 fetch、播完自动停；个别采样 404 时跳过该音、全部失败提示「无法播放」并可重试；预览服务下采样返回 200 `audio/mpeg`；测试后删除临时文件并卸载 jsdom）
 - [x] 按部分 git commit（`type(scope): subject` 格式）
 - 备注：环境无 Chromium/Playwright，未能做真实浏览器交互（音频播放、Canvas 樱吹雪、指针绘画等需用户在浏览器中确认）；五线谱的 abcjs 客户端绘制已用 jsdom 验证 DOM 结构与换行，真实字体排版仍建议在浏览器里看一眼
 
@@ -156,7 +158,7 @@
 
 1. 先读本文件第 5 节，确认最后一个未完成项；再读第 4 节关键技术决策。
 2. 检查已存在文件：`ls -R src public docs`（当前环境 Glob 工具不可用，用 Bash `ls` / `grep`）。
-3. 从待办继续写代码；不要重新下载 `public/photos` 与 `public/fonts/yubai-serif.woff2`。
+3. 从待办继续写代码；不要重新下载 `public/photos`、`public/fonts/yubai-serif.woff2` 与 `public/soundfonts/` 下的钢琴采样。
 4. 若修改了含中文的源码并想补字，按 README「字体」一节重新生成子集（源字体可重新下载到 `$PREFIX/tmp`）。
 5. 验证顺序：`npm run type-check` → `npm run build` → `npx vite preview --host 127.0.0.1 --port 4173 --strictPort` + curl。
 6. 若 `npm install` 之后出现 `esbuild` 脚本被 npm 拦截：本项目 Termux 上 `npx vite --version` 与 `import('esbuild')` 已验证可用，无需 approve scripts。
@@ -171,6 +173,7 @@
 - 平台：Android Termux aarch64，Node v26.3.1，npm 12.2.3，zsh
 - `/tmp` 只读，临时目录用 `$PREFIX/tmp`（`$TMPDIR` 已指向该处）；Bash 工具 cwd 会保留，注意 `cd` 回到项目根
 - 没有 Chromium / Firefox / Playwright 浏览器；网络可用（npm、Unsplash、GitHub、pip 均正常）
+- 音色 CDN 实测（2026-12-17）：`paulrosen.github.io` 与 `cdn.jsdelivr.net` connection abort/reset，`unpkg.com` 与 npm 镜像（`registry.npmmirror.com`）可达；钢琴采样已本地化到 `public/soundfonts/FluidR3_GM/acoustic_grand_piano-mp3/`，来源 `https://unpkg.com/soundfont-for-samplers@0.0.3/FluidR3_GM/acoustic_grand_piano-mp3/<Note>.mp3`
 - 已安装 Python 3.13 + pip；字体子集工具 `fonttools`、`brotli` 已安装
 - 字体包：`@fontsource/cormorant-garamond`（400/500/600 + italic）、`@fontsource/jetbrains-mono`（400/500）、`@fontsource/clicker-script`（400）
 - 详细运行与自定义说明见根目录 `README.md`
