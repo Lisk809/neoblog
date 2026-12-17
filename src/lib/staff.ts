@@ -92,14 +92,18 @@ function showStaffError(figure: HTMLElement): void {
 }
 
 /* --------------------------------------------------------------------------
- * 播放：用 Web Audio 振荡器合成声音（不依赖外部音色 CDN），
+ * 播放：用 Web Audio 回放本地 FluidR3_GM 钢琴采样（public/soundfonts/），
  * 播放线是一条半透明矩形，插在 SVG 最底层（音符后面），随进度在谱线上移动。
  * -------------------------------------------------------------------------- */
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
 const PLAYHEAD_WIDTH = 6
 const NOTES_LOOKAHEAD_SEC = 0.06
-const NOTES_RELEASE_SEC = 0.14
+const NOTES_RELEASE_SEC = 0.2
+const PIANO_BASE = `${import.meta.env.BASE_URL}soundfonts/FluidR3_GM/acoustic_grand_piano-mp3/`
+const NOTE_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B']
+const MIN_PITCH = 21
+const MAX_PITCH = 108
 
 type AudioContextCtor = typeof AudioContext
 
@@ -110,6 +114,55 @@ function getAudioContextCtor(): AudioContextCtor | null {
     webkitAudioContext?: AudioContextCtor
   }
   return w.AudioContext ?? w.webkitAudioContext ?? null
+}
+
+let sharedAudioCtx: AudioContext | null = null
+
+function ensureAudioContext(): AudioContext | null {
+  if (sharedAudioCtx) return sharedAudioCtx
+  const Ctor = getAudioContextCtor()
+  if (!Ctor) return null
+  try {
+    sharedAudioCtx = new Ctor()
+  } catch (err) {
+    console.warn('[staff] 创建音频上下文失败：', err instanceof Error ? err.message : err)
+    return null
+  }
+  return sharedAudioCtx
+}
+
+function sampleNameForPitch(pitch: number): string {
+  const p = Math.max(MIN_PITCH, Math.min(MAX_PITCH, Math.round(pitch)))
+  return `${NOTE_NAMES[p % 12]}${Math.floor(p / 12) - 1}`
+}
+
+const sampleBuffers = new Map<string, AudioBuffer>()
+const sampleLoading = new Map<string, Promise<AudioBuffer | null>>()
+
+function loadSample(ctx: AudioContext, name: string): Promise<AudioBuffer | null> {
+  const cached = sampleBuffers.get(name)
+  if (cached) return Promise.resolve(cached)
+  const pending = sampleLoading.get(name)
+  if (pending) return pending
+  const job = fetch(`${PIANO_BASE}${name}.mp3`)
+    .then((res) => {
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      return res.arrayBuffer()
+    })
+    .then((data) => ctx.decodeAudioData(data))
+    .then((buffer) => {
+      sampleBuffers.set(name, buffer)
+      return buffer
+    })
+    .catch((err: unknown) => {
+      console.warn(`[staff] 钢琴采样 ${name} 加载失败：`, err instanceof Error ? err.message : err)
+      return null
+    })
+    .finally(() => {
+      sampleLoading.delete(name)
+    })
+  sampleLoading.set(name, job)
+  return job
 }
 
 function isPositioned(ev: NoteTimingEvent | undefined): ev is NoteTimingEvent & { left: number } {
@@ -144,6 +197,7 @@ function attachPlayback(abcjs: AbcjsModule, figure: HTMLElement, tune: TuneObjec
   let prepared = false
   let noteTimings: NoteTimingEvent[] = []
   let audioTracks: AudioTracks | null = null
+  let requiredSamples: string[] = []
   let secPerUnit = 0
   let totalMs = 0
   let ctx: AudioContext | null = null
@@ -170,6 +224,15 @@ function attachPlayback(abcjs: AbcjsModule, figure: HTMLElement, tune: TuneObjec
       secPerUnit = tune.millisecondsPerMeasure(audio.tempo) / 1000 / meterSize
       totalMs = noteTimings.length > 0 ? noteTimings[noteTimings.length - 1].milliseconds : 0
       if (!(totalMs > 0) || !(secPerUnit > 0)) throw new Error('无法计算乐曲时长')
+      const names = new Set<string>()
+      for (const track of audio.tracks) {
+        for (const ev of track) {
+          if (ev.cmd === 'note' && typeof ev.pitch === 'number') {
+            names.add(sampleNameForPitch(ev.pitch))
+          }
+        }
+      }
+      requiredSamples = [...names]
       audioTracks = audio
       prepared = true
       return true
@@ -177,6 +240,7 @@ function attachPlayback(abcjs: AbcjsModule, figure: HTMLElement, tune: TuneObjec
       console.warn('[staff] 播放准备失败：', err instanceof Error ? err.message : err)
       noteTimings = []
       audioTracks = null
+      requiredSamples = []
       return false
     }
   }
@@ -188,23 +252,25 @@ function attachPlayback(abcjs: AbcjsModule, figure: HTMLElement, tune: TuneObjec
         if (ev.cmd !== 'note') continue
         const pitch = ev.pitch
         if (typeof pitch !== 'number') continue
+        const buffer = sampleBuffers.get(sampleNameForPitch(pitch))
+        if (!buffer) continue
         const start = t0 + ev.start * secPerUnit
         const dur = Math.max(0.08, (ev.duration || 0.25) * secPerUnit)
         const end = start + dur
-        const osc = ctx.createOscillator()
-        osc.type = 'triangle'
-        osc.frequency.value = 440 * Math.pow(2, (pitch - 69) / 12)
+        const src = ctx.createBufferSource()
+        src.buffer = buffer
         const gain = ctx.createGain()
-        const peak = Math.max(0.01, Math.min(0.3, ((ev.volume || 90) / 127) * 0.26))
+        const peak = Math.max(0.03, Math.min(0.85, ((ev.volume || 90) / 127) * 0.85))
         gain.gain.setValueAtTime(0.0001, start)
-        gain.gain.exponentialRampToValueAtTime(peak, start + 0.015)
-        gain.gain.exponentialRampToValueAtTime(peak * 0.42, start + Math.min(dur, 0.5))
-        gain.gain.exponentialRampToValueAtTime(0.0001, end + NOTES_RELEASE_SEC)
-        osc.connect(gain)
+        gain.gain.exponentialRampToValueAtTime(peak, start + 0.008)
+        const sustainEnd = Math.max(start + 0.009, end)
+        gain.gain.setValueAtTime(peak, sustainEnd)
+        gain.gain.exponentialRampToValueAtTime(0.0001, sustainEnd + NOTES_RELEASE_SEC)
+        src.connect(gain)
         gain.connect(masterNode)
-        osc.start(start)
-        osc.stop(end + NOTES_RELEASE_SEC + 0.05)
-        sources.push(osc)
+        src.start(start)
+        src.stop(sustainEnd + NOTES_RELEASE_SEC + 0.05)
+        sources.push(src)
       }
     }
   }
@@ -218,7 +284,7 @@ function attachPlayback(abcjs: AbcjsModule, figure: HTMLElement, tune: TuneObjec
     viewW = vb.length === 4 && vb[2] > 0 ? vb[2] : 0
     viewH = vb.length === 4 && vb[3] > 0 ? vb[3] : 0
     master = audioCtx.createGain()
-    master.gain.value = 0.9
+    master.gain.value = 0.7
     master.connect(audioCtx.destination)
     schedule(t0, master)
     playhead = document.createElementNS(SVG_NS, 'rect')
@@ -334,28 +400,31 @@ function attachPlayback(abcjs: AbcjsModule, figure: HTMLElement, tune: TuneObjec
       stop()
       return
     }
-    const Ctor = getAudioContextCtor()
-    if (!Ctor) return
-    if (!ctx) {
-      try {
-        ctx = new Ctor()
-      } catch (err) {
-        console.warn('[staff] 创建音频上下文失败：', err instanceof Error ? err.message : err)
-        button.disabled = true
-        button.textContent = '此浏览器不支持音频播放'
-        return
-      }
+    const audioCtx = ensureAudioContext()
+    if (!audioCtx) {
+      button.disabled = true
+      button.textContent = '此浏览器不支持音频播放'
+      return
     }
-    const audioCtx = ctx
+    ctx = audioCtx
     button.disabled = true
     button.textContent = '准备中…'
     audioCtx
       .resume()
-      .then(() => {
+      .then(async () => {
         if (!figure.isConnected || playing) return
         if (!prepare()) {
           button.textContent = '无法播放'
           return
+        }
+        if (requiredSamples.some((name) => !sampleBuffers.has(name))) {
+          button.textContent = '载入音色…'
+          const loaded = await Promise.all(requiredSamples.map((name) => loadSample(audioCtx, name)))
+          if (!figure.isConnected || playing) return
+          if (!loaded.some(Boolean)) {
+            button.textContent = '无法播放'
+            return
+          }
         }
         if (activePlayer && activePlayer !== player) activePlayer.stop()
         start(audioCtx)
