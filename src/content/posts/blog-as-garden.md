@@ -6,7 +6,6 @@ excerpt: "这个博客是怎样长出来的：Markdown 进入流水线，Shiki �
 tags: [Vite, Vue, Markdown, Shiki]
 cover: /photos/desk.webp
 coverAlt: "窗边木桌上的电脑、咖啡与手写笔记"
-featured: true
 ---
 
 我一直不太喜欢「个人作品集」这个词，它太像一个展厅：灯打得很亮，东西摆得整整齐齐，参观的人走一圈就离开了。
