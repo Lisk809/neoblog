@@ -58,8 +58,7 @@ function toTop(): void {
     <div class="site-footer__word" aria-hidden="true">Margin</div>
 
     <div class="container site-footer__bar">
-      <span>© {{ year }} {{ site.name }} {{ site.nameEn }} · EST. {{ site.est }}</span>
-      <span class="site-footer__made">Vue 3 · TypeScript · Vite 7 · Shiki 手写而成，纯静态零后端</span>
+      <span>© {{ year }} Lisk {{ site.name }} {{ site.nameEn }} · EST. {{ site.est }}</span>
     </div>
   </footer>
 </template>
