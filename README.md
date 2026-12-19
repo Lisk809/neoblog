@@ -1,6 +1,19 @@
-# 余白 MARGIN
+<p align="center">
+  <img src="https://capsule-render.vercel.app/api?type=waving&color=0:223a32,100:2c5f50&height=200&section=header&text=%E4%BD%99%E7%99%BD%20MARGIN&fontSize=56&fontColor=f3efe6&desc=%E4%BB%A3%E7%A0%81%E3%80%81%E8%AF%97%E5%8F%A5%E3%80%81%E5%85%89%E5%BD%B1%E4%B8%8E%E9%9F%B3%E7%AC%A6&descSize=18&descAlignY=72&animation=fadeIn" alt="余白 MARGIN" />
+</p>
 
-> 在代码、诗句、光影与音符之间，留一点余白。
+<h1 align="center">余白 MARGIN</h1>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Vue-3.5-4FC08D?style=flat-square&logo=vue.js&logoColor=white" alt="Vue 3.5" />
+  <img src="https://img.shields.io/badge/TypeScript-6.0-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 6" />
+  <img src="https://img.shields.io/badge/Vite-7-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite 7" />
+  <img src="https://img.shields.io/badge/Shiki-4.6-1e1e1e?style=flat-square" alt="Shiki 4.6" />
+  <img src="https://img.shields.io/badge/abcjs-6.7-4b5d8f?style=flat-square" alt="abcjs 6.7" />
+  <img src="https://img.shields.io/badge/License-MIT-cf4a2f?style=flat-square" alt="License MIT" />
+</p>
+
+<p align="center">在代码、诗句、光影与音符之间，留一点余白。</p>
 
 **余白 MARGIN** 是 Lisk 的个人博客 —— 一名前端开发者的纸上角落：这里存放前端手记、诗文随笔、街头与旷野的光影、古典音乐与业余作曲练习，也藏着一些克制的二次元彩蛋（樱吹雪、动画随笔与「次元」签），首页还有一张会随鼠标轻轻转动的 3D 光效卡片。
 
