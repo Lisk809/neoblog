@@ -217,7 +217,9 @@ function attachPlayback(abcjs: AbcjsModule, figure: HTMLElement, tune: TuneObjec
     if (prepared) return true
     try {
       const bpm = tune.getBpm()
-      const audio = tune.setUpAudio({ qpm: bpm })
+      // 多谱表乐谱的伴奏已写在声部里，不再叠加 abcjs 由和弦标记自动生成的伴奏轨
+      const multiStaff = tune.lines.some((line) => (line.staff?.length ?? 0) > 1)
+      const audio = tune.setUpAudio({ qpm: bpm, chordsOff: multiStaff })
       noteTimings = new abcjs.TimingCallbacks(tune, { qpm: bpm }).noteTimings
       const meter = tune.getMeterFraction()
       const meterSize = meter.den ? meter.num / meter.den : 1

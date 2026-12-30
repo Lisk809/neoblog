@@ -132,6 +132,15 @@ function buildStatic(): PaletteItem[] {
       run: () => router.push('/piano'),
     },
     {
+      id: 'page-music',
+      group: '页面',
+      title: '音乐',
+      hint: 'Music · Caravan 乐谱',
+      keywords: 'music score sheet caravan 音乐 乐谱 五线谱 口哨 商队',
+      icon: Music2,
+      run: () => router.push('/music'),
+    },
+    {
       id: 'page-studio',
       group: '页面',
       title: '写作台',
@@ -201,7 +210,7 @@ const groups = computed(() => {
     )
   } else {
     const byGroup = (name: string, limit: number) => all.filter((item) => item.group === name).slice(0, limit)
-    matched = [...byGroup('文章', 5), ...byGroup('光影', 4), ...byGroup('页面', 6), ...byGroup('动作', 5)]
+    matched = [...byGroup('文章', 5), ...byGroup('光影', 4), ...byGroup('页面', 7), ...byGroup('动作', 5)]
   }
   const order = ['文章', '光影', '页面', '动作']
   let cursor = 0

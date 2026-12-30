@@ -86,6 +86,7 @@ export const navItems: NavItem[] = [
   { label: '文章', en: 'Writings', to: '/writing' },
   { label: '光影', en: 'Light', to: '/gallery' },
   { label: '琴房', en: 'Piano', to: '/piano' },
+  { label: '音乐', en: 'Music', to: '/music' },
   { label: '写作台', en: 'Studio', to: '/studio' },
   { label: '关于', en: 'About', to: '/about' },
 ]

@@ -20,6 +20,7 @@ const routes: RouteRecordRaw[] = [
   },
   { path: '/gallery', name: 'gallery', component: () => import('./views/GalleryView.vue'), meta: { title: '光影' } },
   { path: '/piano', name: 'piano', component: () => import('./views/PianoView.vue'), meta: { title: '琴房' } },
+  { path: '/music', name: 'music', component: () => import('./views/MusicView.vue'), meta: { title: '音乐' } },
   { path: '/studio', name: 'studio', component: () => import('./views/StudioView.vue'), meta: { title: '写作台' } },
   { path: '/about', name: 'about', component: () => import('./views/AboutView.vue'), meta: { title: '关于' } },
   {

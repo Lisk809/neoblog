@@ -1,6 +1,6 @@
 # 余白 MARGIN — 设计说明、进度快照与中断恢复指南
 
-> 最后更新：2026-12-16（全站已完成并通过类型检查、生产构建与渲染冒烟测试）
+> 最后更新：2026-12-31（新增音乐页 `/music`，全站通过类型检查、生产构建与渲染冒烟测试）
 > 目标：为前端开发者 Lisk 构建一个优雅又新颖的个人博客。Vite 系列技术栈、Markdown 写作，并包含好玩的交互。
 
 ## 1. 已确认的需求（含会话中的追加要求）
@@ -29,6 +29,7 @@
 9. **全项目使用 TypeScript（不要只用 JS）**：所有配置 / 库 / 数据 / composables / 路由 / 入口为 `.ts`，所有 Vue SFC 使用 `<script setup lang="ts">`，用 `vue-tsc --noEmit` 做类型检查；旧 `.js` 文件已全部迁移删除。
 10. **首页 3D 浮动卡片**（2026-12-16 更新）：移除看板娘「小余」及其 Dock、`useMascot`，在首页 Hero 加入可复用的 `TiltCard` 组件——浮动动画、光晕、流光边框、跟随光标的高光，并按指针位置以透视轻微转向；尊重 `prefers-reduced-motion`。
 11. **嵌入五线谱的组件**（2026-12-16 更新，后改为 abcjs；2026-12-17 增加播放并改用本地钢琴采样）：Markdown 中可用 ` ```staff ` 代码块（别名 `score`/`sheet`/`abc`）嵌入五线谱，内容为标准 ABC 记谱法，由 abcjs 6.7 在客户端渲染为 SVG 五线谱（随容器宽度自适应、双主题适配），并支持点击播放（Web Audio 回放本地 FluidR3_GM 大钢琴 mp3 采样，运行时不依赖外部 CDN）和半透明播放线（位于音符后层）；渲染失败时回退展示源码；文章 `four-bars-minuet.md`、`tdap-mode-analysis.md` 内已附示例，README 有说明。
+12. **独立音乐页 `/music`**（2026-12-31 更新）：把 `~/acco/caravan.ly`（LilyPond，a_hisa《Caravan》口哨钢琴伴奏，E♭ 大调 4/4，Light and bouncy · ♩ = 120，64 小节）转写为标准 ABC 存入 `src/data/scores.ts`，复用 `staff.ts` 的 `renderStaff` / `mountStaffScores` 整首渲染与播放（三声部 `%%score Whistle { RH LH }`，口哨 + 钢琴右手 / 左手）；页面展示速度徽章、六段曲式、听前提示与元旦表演 PPT 的 QQ 文件闪传链接；导航、命令面板、页脚同步加入口。
 
 ## 2. 信息架构
 
@@ -41,6 +42,7 @@
 | `/writing/:slug` | ArticleView | 文章阅读：进度条、TOC 滚动高亮、字号、收藏、复制链接、雨读、上/下一篇，移动端折叠目录 |
 | `/gallery` | GalleryView | 画廊瀑布流 + 胶片视图切换、分类筛选、灯箱、`?photo=slug` 深链 |
 | `/piano` | PianoView | 十六格练习曲：Web Audio 八音盒、拖动点亮、示例、随机生成、自动保存 |
+| `/music` | MusicView | Caravan 乐谱：三声部五线谱整首播放（速度 Light and bouncy · ♩ = 120）、六段曲式、听前提示、元旦表演 PPT 链接 |
 | `/studio` | StudioView | Markdown 写作台：编辑/预览、工具栏、元信息、草稿抽屉、导出、复制、自动暂存 |
 | `/about` | AboutView | 自我介绍、四个声部、NOW + RPG 属性面板、时间线、Colophon、联系 CTA |
 | `/:pathMatch(.*)*` | NotFoundView | 404：巨幅 4 ·「余」印 · 4、Lost? 水印、三条「亮着灯」的路线 |
@@ -69,7 +71,7 @@
 2. **Shiki 异步管线**：`renderMarkdown(source)` 返回 Promise。markdown-it 的 `fence` 规则先输出 `<div data-code-slot="i"></div>` 占位，渲染完成后用函数替换写回（避免 `$&` 转义问题）。`loadContent()` 在 `main.ts` 挂载前 `await`，避免页面层 loading 状态。Studio 预览由 watch + 防抖 + render token 避免竞态。
 3. **Shiki 细节**：`createHighlighterCore({ themes:[vesper], langs:[js,ts,css,html,json,bash,markdown,vue,yaml,python], engine: createJavaScriptRegexEngine() })`；`themeVesper` 来自 `shiki/themes/vesper.mjs`；语言别名映射（js/ts/sh/yml/md/py 等），未知语言用 `text`；行高亮用自定义 transformer 的 `line(node, line)` 加 `line-hl` 类；代码块外壳 `.code-block > .code-head + .code-body` 由 `markdown.ts` 生成，复制按钮事件委托在 `ArticleProse.vue`。
 4. **路由与状态同步**：`App.vue` 中 `<component :key="route.path">`（不是 fullPath，避免 query 变化重挂载）。Gallery 的 `?photo=` 由 `watch(() => route.query.photo)` 双向同步（`router.replace`，不变更历史也不触发滚动）；`/writing?category=code` 在 WritingView 中由 watch + `router.replace` 同步。`/#oracle` 等锚点滚动由 `router.scrollBehavior` 轮询元素实现（页面过渡期间元素尚未挂载）。
-5. **字体**：中文衬线为 `public/fonts/yubai-serif.woff2`（约 646 KB，可变字重 `wght 200–900`，2198 个字形），由 Noto Serif SC 可变字体（Google Fonts `NotoSerifSC[wght].ttf`）经 `pyftsubset` 子集化生成，`src/styles/fonts.css` 里 `@font-face`。字符集取自 `src/**/*.{vue,ts,css,md}` 与 `index.html`，另加 ASCII、中英标点与常用假名。源字体与字符表放在 `$PREFIX/tmp`，不进仓库。当前源码中仅 `↵`（kbd 提示）与 `✦`（跑马灯星点）不在字体 cmap 中，回退系统字体即可。新增内容若出现缺字，回退系统宋体。
+5. **字体**：中文衬线为 `public/fonts/yubai-serif.woff2`（约 600 KB，可变字重 `wght 200–900`，2113 个字形；2026-12-31 随音乐页重新子集化），由 Noto Serif SC 可变字体（Google Fonts `NotoSerifSC[wght].ttf`）经 `pyftsubset` 子集化生成，`src/styles/fonts.css` 里 `@font-face`。字符集取自 `src/**/*.{vue,ts,css,md}` 与 `index.html`，另加 ASCII、中英标点与常用假名。源字体与字符表放在 `$PREFIX/tmp`，不进仓库。当前源码中仅 `↵`（kbd 提示）与 `✦`（跑马灯星点）不在字体 cmap 中，回退系统字体即可。新增内容若出现缺字，回退系统宋体。
 6. **文章编译**：`import.meta.glob('../content/posts/*.md', { query:'?raw', import:'default', eager:true })` + `yaml` 解析 frontmatter + `renderMarkdown`；`content.ts` 缓存并排序（共 10 篇）。`formatDate` → `2026.12.08`，`formatDateCN` → `2026 年 12 月 8 日`。
 7. **音频**：
    - 雨声 `useRain.ts`：模块级单例状态；粉噪缓冲循环三层（body/hiss/low）+ 随机短噪声雨滴 + StereoPanner；master 指数淡入淡出，停止后 suspend AudioContext。
@@ -88,6 +90,8 @@
     - 构建后 abcjs 被 Vite 拆为独立懒加载分包（未进入主包）；`npm install` 装的 abcjs 不需要额外样式文件。
     - 播放（2026-12-17）：`renderStaff` 增加 `.md-staff__bar` 与「▶ 播放」按钮；`attachPlayback` 在首次点击时惰性调用 `tune.setUpAudio({ qpm: tune.getBpm() })` 得到音轨（含 `"C"` 和弦标记自动生成的伴奏音）、`new abcjs.TimingCallbacks(tune, { qpm })` 得到 `noteTimings`（含 `milliseconds/left/endX/top/height/line`），`millisecondsPerMeasure(tempo)/1000/meterSize` 换算秒每全音符；音源最初为振荡器合成，同日改用**本地 FluidR3_GM 钢琴采样**：`public/soundfonts/FluidR3_GM/acoustic_grand_piano-mp3/` 下 88 个 mp3（A0–C8，约 1.9 MB，来自 npm `soundfont-for-samplers@0.0.3`，MIT License），`sampleNameForPitch` 把 abcjs MIDI 音高映射到 `NOTE_NAMES` 降号命名文件（夹紧 21–108）；`PIANO_BASE` 用 `import.meta.env.BASE_URL` 前缀；模块级共享 `AudioContext`、`sampleBuffers`（已解码 `AudioBuffer` 缓存）与 `sampleLoading`（并发去重），`loadSample` 用 `fetch` + `decodeAudioData` 加载失败返回 null；`prepare()` 收集本曲所需采样名，`toggle()` 首次按需 `Promise.all` 加载（按钮显示「载入音色…」），全部失败提示「无法播放」，个别失败调度时跳过；`schedule()` 用 `AudioBufferSourceNode` + 增益包络（8 ms 上升到 `volume/127*0.85`、保持到音符结束、0.2 s 指数释放）接入 master gain（0.7）；同一时间只播放一块（`activePlayer`），播完 / 停止时淡出并回收节点；`ArticleProse.vue` 的 `onBeforeUnmount` 与 `mountStaffScores` 清理断连的播放器。
     - 播放线：SVG `<rect class="md-staff__playhead">` 在 `start()` 时 `insertBefore(rect, svg.firstChild)` 插到 SVG 最底层（音符 / 谱线之下，半透明 `fill: var(--cat); opacity: 0.32`）；`requestAnimationFrame` 以 `AudioContext.currentTime` 为时钟，在 `noteTimings` 的当前可定位事件与下一个事件间按时间线性插值 x（`left → endX`），`y/height` 取事件的 `top/height` 并夹紧到 viewBox 内；换行随之跳到下一行，停止 / 结束 / 断开时移除。
+    - 多谱表伴奏去重（2026-12-31）：`prepare()` 通过 `tune.lines.some(line => (line.staff?.length ?? 0) > 1)` 判断多谱表，`setUpAudio({ qpm, chordsOff: multiStaff })` 对多谱表乐谱关闭 abcjs 由和弦标记自动生成的伴奏轨（`/music` 的 Caravan 钢琴左右手已写在声部里）；单谱表文章（含 `"C"` 和弦标记的示例）行为不变。
+13. **Caravan ABC 转写与校验（2026-12-31）**：LilyPond 原谱 `~/acco/caravan.ly` 为三段式 64 小节（Intro 4 + A 16 + A′ 16 + B 8 + A 16 + Outro 4），按绝对八度映射到 ABC（`K:Eb`，`L:1/8`，口哨 `c'`→`C`、`c''`→`c`、`c'''`→`c'`，低音 `c,`→`C,,`；和弦 `<c ef g>`→`[C,E,G,]`、右手 `<ef' g' c''>`→`[EGc]`；断奏 `.`、延长记号 `H`、力度 `!mp!/!mf!/!f!`、倚音 `{f}g`），ABC 头 `Q:"Light and bouncy" 1/4=120`、`%%score Whistle { RH LH }`。用 abcjs `parseOnly` 校验无警告，并与 LilyPond 生成的 `caravan.midi` 逐音比对：右手 978 音、左手 509 音完全一致，口哨仅 3 处倚音时间偏移（约 30 ms，LilyPond time-stealing 所致）；`/music` 页面另经 Vite SSR 冒烟测试（占位块、播放按钮、速度、PPT 文案与链接、无 Vue 警告）。
 
 ## 5. 文件清单与进度
 
@@ -99,7 +103,7 @@
 - [x] 摄影图片 16 张本地 WebP（`public/photos/`，见 README 版权表）
 - [x] 钢琴采样 88 个 mp3（`public/soundfonts/FluidR3_GM/acoustic_grand_piano-mp3/`，A0–C8，约 1.9 MB，FluidR3_GM / MIT，2026-12-17 下载）
 - [x] `README.md`、`docs/PLAN.md`
-- [x] `public/fonts/yubai-serif.woff2` 子集（646 KB，可变字重，2198 字形）
+- [x] `public/fonts/yubai-serif.woff2` 子集（约 600 KB，可变字重，2113 字形；2026-12-31 重新生成，覆盖音乐页新增字符）
 - [x] `src/styles/fonts.css`（@font-face 中文字体）
 
 ### 阶段 B：数据与内容层
@@ -107,6 +111,7 @@
 - [x] `src/data/site.ts`（站点信息、导航、4 分类、voices、nowList、skills、hiddenSkill、timeline、colophon、marginNotes）
 - [x] `src/data/photos.ts`（12 张照片，含真实 w/h 尺寸）
 - [x] `src/data/poems.ts`（24 条签文：诗 / 次元 / 乐 / 原创）
+- [x] `src/data/scores.ts`（`Score` 接口与 `caravanScore`：《Caravan》64 小节三声部 ABC 与速度等元信息，2026-12-31）
 - [x] `src/lib/markdown.ts`（markdown-it + Shiki，已实现 figure 图注、目录、代码占位符写回、行高亮、外链新窗口；`staff`/`score`/`sheet`/`abc` fence 走 `staff.ts` 同步写回占位）
 - [x] `src/lib/staff.ts`（abcjs 接入：`isStaffLang`、`renderStaff` 占位输出、`mountStaffScores` 客户端动态加载渲染与错误回退；Web Audio 播放本地 FluidR3_GM 钢琴采样与 SVG 播放线）
 - [x] `src/components/ArticleProse.vue`（挂载/更新后调用 `mountStaffScores`，负责五线谱客户端渲染；卸载时停止播放）
@@ -137,6 +142,7 @@
 - [x] `ArticleView.vue`
 - [x] `GalleryView.vue`
 - [x] `PianoView.vue`
+- [x] `MusicView.vue`（Caravan 乐谱面板、速度徽章、六段曲式、听前提示、元旦表演 PPT 链接，2026-12-31）
 - [x] `StudioView.vue`
 - [x] `AboutView.vue`（RPG 属性面板 + 签名 `Lisk` 用 Clicker Script）
 - [x] `NotFoundView.vue`

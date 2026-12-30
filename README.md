@@ -31,6 +31,7 @@
 | 五线谱 | Markdown 中用 `staff` 代码块写 ABC 记谱，由 [abcjs](https://www.abcjs.net/) 在客户端渲染为 SVG 五线谱（随文章宽度自适应、纸本 / 夜读双主题），支持点击播放与半透明播放线；abcjs 按需懒加载 |
 | 光影 ` /gallery ` | 瀑布流画廊 + 胶片接触印样视图、分类筛选、灯箱（键盘 / 触摸滑动 / 缩略图 / 相机参数）、`?photo=slug` 深链 |
 | 琴房 ` /piano ` | 原创 16 格 Web Audio 八音盒：点亮 / 拖动音符、播放、实时变速、示例曲、随机生成一首、自动保存到本地 |
+| 音乐 ` /music ` | a_hisa《Caravan》口哨钢琴伴奏乐谱：三声部五线谱整首渲染并可播放，标注速度 Light and bouncy · ♩ = 120，附六段曲式、听前提示与元旦表演 PPT 链接 |
 | 写作台 ` /studio ` | 浏览器内 Markdown 编辑器：实时预览（Shiki 高亮）、工具栏、元信息表单、草稿箱（localStorage）、导出 `.md`、复制 Markdown、自动暂存 |
 | 雨声白噪音 | 纯 Web Audio 合成的雨声（粉噪 + 滤波 + 随机雨滴），可跨页面持续播放 |
 | 樱吹雪 | Canvas 樱花花瓣飘落特效，可与雨声叠加 |
@@ -49,7 +50,7 @@
 - **markdown-it 14** + `markdown-it-anchor` + `markdown-it-footnote`
 - **Shiki 4.6**（Fine-grained bundle + JavaScript Regex Engine，无 WASM；Vesper 主题）
 - **yaml**（解析 / 生成 frontmatter）
-- **Web Audio API**（雨声、八音盒钢琴合成；全部在浏览器实时合成，没有音频文件）
+- **Web Audio API**（雨声、八音盒钢琴实时合成；五线谱播放使用本地 FluidR3_GM 钢琴采样）
 - **abcjs 6.7**（`staff` 代码块的 ABC 乐谱渲染为 SVG，动态 `import` 拆成独立分包）
 - **lucide-vue-next** 图标
 - 字体全部本地自托管：
@@ -142,7 +143,7 @@ Q: 1/4=96
 - abcjs 把空行当作曲目结束（首个空行之后的内容会被忽略），`mountStaffScores` 渲染前会自动去掉源码中的空行；一个代码块只嵌入一首曲子，多首请拆成多个代码块。
 - 排版：`src/lib/staff.ts` 按容器宽度设置 `staffwidth` 计算换行，`responsive: 'resize'` 让 SVG 随卡片宽度等比缩放；标题 / 作者 / 速度 / 和弦使用博客的衬线字体，SVG 颜色走 `currentColor`，纸本 / 夜读主题自动适配。
 - 标题、作者、速度等文字由 ABC 头字段直接渲染在谱面上。
-- 播放：每块谱面下方有「▶ 播放」按钮，点击后用本地 **FluidR3_GM 大钢琴采样**（`public/soundfonts/FluidR3_GM/acoustic_grand_piano-mp3/`，88 个 mp3、约 1.9 MB，覆盖 A0–C8）经 Web Audio 回放：按 abcjs `setUpAudio` 音轨（含 `"C"` 和弦标记自动生成的伴奏）逐音调度 `AudioBufferSourceNode` 与增益包络；首次播放只按需加载本曲用到的音（按钮显示「载入音色…」），之后走内存缓存，运行时不依赖外部音色 CDN；同一时间只播放一块，播完自动复位，停止或切换文章 / 离开页面时自动停止；采样加载全部失败时按钮提示「无法播放」，个别失败则跳过该音。
+- 播放：每块谱面下方有「▶ 播放」按钮，点击后用本地 **FluidR3_GM 大钢琴采样**（`public/soundfonts/FluidR3_GM/acoustic_grand_piano-mp3/`，88 个 mp3、约 1.9 MB，覆盖 A0–C8）经 Web Audio 回放：按 abcjs `setUpAudio` 音轨（含 `"C"` 和弦标记自动生成的伴奏）逐音调度 `AudioBufferSourceNode` 与增益包络；多谱表乐谱（如 `%%score a { b c }`）的伴奏已写在声部里，`setUpAudio` 会传 `chordsOff: true`，不再叠加由和弦标记自动生成的伴奏轨；首次播放只按需加载本曲用到的音（按钮显示「载入音色…」），之后走内存缓存，运行时不依赖外部音色 CDN；同一时间只播放一块，播完自动复位，停止或切换文章 / 离开页面时自动停止；采样加载全部失败时按钮提示「无法播放」，个别失败则跳过该音。
 - 播放线：播放时谱面内出现一条半透明竖向播放线（SVG `<rect class="md-staff__playhead">`，插入 SVG 最底层、位于音符后面），随进度在当前谱行内平滑移动，换行时跳到下一行，停止 / 结束时移除；颜色取分类色 `--cat`。
 - 渲染失败（空内容或 abcjs 报出语法警告）时回退为带原始源码的错误卡片；样式见 `src/styles/markdown.css` 的 `.md-staff*`。
 - 实现：`markdown.ts` 的 fence 管线只输出占位块（`renderStaff`，无 DOM 依赖、可 SSR），`ArticleProse.vue` 在挂载 / html 更新后调用 `mountStaffScores` 动态 `import('abcjs')` 完成绘制（abcjs 因此独立成懒加载分包）。
@@ -170,6 +171,17 @@ Q: 1/4=96
 
 ---
 
+## 音乐：Caravan 乐谱
+
+`/music` 收录 a_hisa 为口哨写的钢琴伴奏《Caravan》（E♭ 大调，4/4，Light and bouncy · ♩ = 120），由 LilyPond 原谱转写为标准 ABC 记谱，存放在 `src/data/scores.ts`：
+
+- 三声部：`%%score Whistle { RH LH }`——口哨旋律（谱上带 Cm、E♭、B♭ 等和弦提示）、钢琴右手与左手（大括号连成钢琴双谱表）。
+- 页面直接复用 `staff` 渲染与播放管线（`renderStaff` + `mountStaffScores`），首次播放按需加载本曲用到的钢琴采样，64 小节可整首连播，约 2 分 08 秒；多谱表伴奏已写在声部里，不再叠加 abcjs 由和弦标记自动生成的伴奏轨。
+- 谱面之外还有六段曲式（Intro–A–A′–B–A–Outro）、三条听前提示，以及元旦表演 PPT 的 QQ 文件闪传链接。
+- 速度在 ABC 头字段 `Q:"Light and bouncy" 1/4=120`、谱面右上角速度徽章与听前提示中都有标注。
+
+---
+
 ## 自定义指南
 
 | 想改什么 | 去哪里 |
@@ -180,6 +192,7 @@ Q: 1/4=96
 | 颜色、字体、间距、圆角、阴影、分类色 | `src/styles/base.css` 顶部 `:root` 与 `[data-theme='night']` |
 | Markdown 正文 / 代码块样式 | `src/styles/markdown.css` |
 | 琴房预设曲、速度与随机规则 | `src/views/PianoView.vue` 顶部 `PRESETS` / `TEMPOS` / `CHORDS` / `PROGRESSIONS` |
+| 音乐页的乐谱（ABC）与曲式 / 听前提示文案 | `src/data/scores.ts`、`src/views/MusicView.vue` |
 | 首页区块 | `src/views/HomeView.vue` |
 | 雨声配方（滤波频率、雨滴密度） | `src/composables/useRain.ts` |
 | 五线谱占位输出、abcjs 渲染参数与播放（调度、播放线） | `src/lib/staff.ts` |
@@ -202,7 +215,7 @@ Q: 1/4=96
 ### 字体
 
 - `@fontsource/cormorant-garamond`、`@fontsource/jetbrains-mono`、`@fontsource/clicker-script` 通过 npm 安装并由 Vite 打包。
-- 中文衬线为 **Noto Serif SC 子集**（`public/fonts/yubai-serif.woff2`，约 646 KB，保留 `wght 200–900` 可变字重）。子集由 `fonttools` 生成，只包含站点源码（`.vue / .ts / .css / .md` 与 `index.html`）里出现过的字符，另加 ASCII、中英标点与常用日文假名。
+- 中文衬线为 **Noto Serif SC 子集**（`public/fonts/yubai-serif.woff2`，约 600 KB，保留 `wght 200–900` 可变字重，2113 个字形）。子集由 `fonttools` 生成，只包含站点源码（`.vue / .ts / .css / .md` 与 `index.html`）里出现过的字符，另加 ASCII、中英标点与常用日文假名。
 - **新增文章后**，若出现子集中没有的生僻字，浏览器会回退到系统宋体（`Songti SC / SimSun / serif`），不影响阅读。若想补齐，可运行（Termux 下 `/tmp` 只读，脚本使用 `$TMPDIR`，未设置时回退 `/tmp`）：
 
 ```bash
@@ -252,10 +265,10 @@ neoblog/
 │  ├─ components/               # Header / Footer / 3D 卡片 / 搜索 / 灯箱 / 今日一签 / 樱吹雪 …
 │  ├─ composables/*.ts          # 主题、雨声、樱吹雪、收藏、命令面板、滚动锁、reveal 指令
 │  ├─ content/posts/*.md        # 文章（Markdown + frontmatter）
-│  ├─ data/                     # site.ts（站点信息）、photos.ts、poems.ts
+│  ├─ data/                     # site.ts（站点信息）、photos.ts、poems.ts、scores.ts（Caravan 乐谱）
 │  ├─ lib/                      # markdown.ts（Shiki 管线）、staff.ts（abcjs 五线谱接入）、content.ts（文章仓库）、utils.ts
 │  ├─ styles/                   # fonts.css、base.css（设计系统）、markdown.css（文章与代码块）
-│  ├─ views/                    # Home / Writing / Article / Gallery / Piano / Studio / About / 404
+│  ├─ views/                    # Home / Writing / Article / Gallery / Piano / Music / Studio / About / 404
 │  ├─ App.vue
 │  ├─ main.ts
 │  ├─ router.ts
