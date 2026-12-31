@@ -286,6 +286,7 @@ neoblog/
 
 `npm run build` 后把 `dist/` 部署到任意静态托管（Vercel、Netlify、Cloudflare Pages、GitHub Pages、对象存储均可）。
 
+- 仓库根目录自带 `vercel.json`：把 `/(.*)` 重写（rewrite，非 redirect）到 `/index.html`，让 `/music`、`/writing/:slug` 等 History 路由直达或刷新时不再 404，真实静态文件仍优先命中。部署到其它平台时需配置等效的 SPA 回退。
 - 默认 `base: '/'`，适合绑定独立域名或用户主页仓库。
 - 如果部署在**子路径**（例如 `https://user.github.io/neoblog/`）：
   1. 在 `vite.config.ts` 添加 `base: '/neoblog/'`；

@@ -158,6 +158,7 @@
 - [x] 五线谱播放测试（2026-12-17，临时 jsdom + 伪造 AudioContext/rAF：`tdap-mode-analysis.md` 8 个 `staff` 块 `parseOnly` 均无警告并全部渲染出可播放按钮；点击后按钮切停止态、调度振荡器、播放线插入为 SVG 首子节点且在 viewBox 内随时间移动、播完自动移除并复位、再次播放与停止正常、多块互斥、`stopStaffPlayback` 生效、minuet 同样可播；测试后卸载 jsdom）
 - [x] 换钢琴音源（2026-12-17，从 `soundfont-for-samplers@0.0.3` 的 FluidR3_GM 经 unpkg 下载 88 个钢琴 mp3 到 `public/soundfonts/`，2.2 MB、全部文件头有效；用 abcjs `setUpAudio` 核对全部 9 首示例曲 272 个音、35 个不同采样均有对应文件且音高未越界；esbuild 打包 + 临时 jsdom + 伪造 `AudioContext`/`fetch`/`decodeAudioData` 冒烟：点击后按需 fetch 本曲 18 个不同采样、41 个音全部以 `AudioBufferSourceNode` 调度（无振荡器）、包络事件时间递增且值 > 0、master 接 destination、播放线行为不变；停止回收节点、重播不重新 fetch、播完自动停；个别采样 404 时跳过该音、全部失败提示「无法播放」并可重试；预览服务下采样返回 200 `audio/mpeg`；测试后删除临时文件并卸载 jsdom）
 - [x] 按部分 git commit（`type(scope): subject` 格式）
+- [x] `vercel.json`（2026-12-31：Vercel 部署 SPA 回退，`/(.*)` rewrite 到 `/index.html`，修复直链 / 刷新 `/music`、`/piano`、`/writing/:slug` 等 404；根路径 `/` 原先正常是因为有 `index.html` 静态文件）
 - 备注：环境无 Chromium/Playwright，未能做真实浏览器交互（音频播放、Canvas 樱吹雪、指针绘画等需用户在浏览器中确认）；五线谱的 abcjs 客户端绘制已用 jsdom 验证 DOM 结构与换行，真实字体排版仍建议在浏览器里看一眼
 
 ## 6. 中断恢复步骤
